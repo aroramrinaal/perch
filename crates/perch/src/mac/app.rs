@@ -21,3 +21,14 @@ pub fn quit() {
         NSApplication::sharedApplication(mtm).terminate(None);
     }
 }
+
+/// Brings the app and its windows in front of the others: for when something in a panel asks for
+/// the app itself.
+pub fn come_forward() {
+    if let Some(mtm) = MainThreadMarker::new() {
+        let app = NSApplication::sharedApplication(mtm);
+        app.unhide(None);
+        #[allow(deprecated)]
+        app.activateIgnoringOtherApps(true);
+    }
+}

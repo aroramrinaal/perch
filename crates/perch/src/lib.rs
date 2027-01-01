@@ -23,7 +23,7 @@ pub use look::{Aside, Ink, Look, Mark, Motion, Part as MarkPart, Rgb, Sign, Styl
 pub use path::Path;
 
 #[cfg(target_os = "macos")]
-pub use mac::app::{quit, run_in_menu_bar};
+pub use mac::app::{come_forward, quit, run_in_menu_bar};
 #[cfg(target_os = "macos")]
 pub use mac::main_thread::{Timer, after, post as on_main};
 #[cfg(target_os = "macos")]
