@@ -1,15 +1,20 @@
 //! The item and its panel as one thing: a click on the item opens the panel under it and a second
 //! one closes it, and the item looks pressed for as long as the panel is open.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::main_thread::{Timer, after};
 use super::panel::{Closed, FloatingPanel};
 use super::status_item::{Button, Click, Part, StatusItem};
 use crate::sink::Sink;
 
+const PLACEMENT_RETRIES: u8 = 5;
+
 struct Inner {
     item: StatusItem,
     panel: FloatingPanel,
+    retry: RefCell<Option<Timer>>,
     stops: Sink<()>,
     seconds: Sink<Click>,
     toggles: Sink<bool>,
@@ -25,6 +30,7 @@ impl MenuBarApp {
         let inner = Rc::new(Inner {
             item,
             panel,
+            retry: RefCell::default(),
             stops: Sink::default(),
             seconds: Sink::default(),
             toggles: Sink::default(),
@@ -37,7 +43,7 @@ impl MenuBarApp {
                 (Button::Right, _) => inner.seconds.emit(click),
                 (Button::Left, Part::Stop) => inner.stops.emit(()),
                 (Button::Left, Part::Body) if inner.panel.is_shown() => inner.panel.hide(),
-                (Button::Left, Part::Body) => inner.open(),
+                (Button::Left, Part::Body) => inner.open(PLACEMENT_RETRIES),
             }
         });
         let weak = Rc::downgrade(&inner);
@@ -59,11 +65,14 @@ impl MenuBarApp {
         &self.inner.panel
     }
 
+    /// Waits up to half a second for AppKit to place the item on a display.
+    /// Calling `close` cancels a pending open.
     pub fn open(&self) {
-        self.inner.open();
+        self.inner.open(PLACEMENT_RETRIES);
     }
 
     pub fn close(&self) {
+        self.inner.retry.borrow_mut().take();
         self.inner.panel.hide();
     }
 
@@ -93,11 +102,24 @@ impl MenuBarApp {
 }
 
 impl Inner {
-    fn open(&self) {
-        let Some(item) = self.item.rect() else { return };
+    fn open(self: &Rc<Self>, retries: u8) {
+        self.retry.borrow_mut().take();
         self.panel.spare_window(self.item.window_number());
-        self.panel.show_under(item);
-        self.item.set_highlighted(true);
-        self.toggles.emit(true);
+        if self
+            .item
+            .rect()
+            .is_some_and(|item| self.panel.try_show_under(item))
+        {
+            self.item.set_highlighted(true);
+            self.toggles.emit(true);
+        } else if retries > 0 && !self.panel.is_shown() {
+            // Give AppKit a moment to place the button at launch or after a display change.
+            let weak = Rc::downgrade(self);
+            *self.retry.borrow_mut() = Some(after(0.1, move || {
+                if let Some(inner) = weak.upgrade() {
+                    inner.open(retries - 1);
+                }
+            }));
+        }
     }
 }

@@ -2,6 +2,12 @@
 
 use crate::geometry::Rect;
 
+/// AppKit can report a placeholder window below the desktop before placing an item.
+/// Use the full display here, since its visible frame excludes the menu bar itself.
+pub(crate) fn on_display(anchor: Rect, display: Rect) -> bool {
+    anchor.w > 0.0 && anchor.h > 0.0 && display.contains(anchor.mid_x(), anchor.y + anchor.h / 2.0)
+}
+
 /// `anchor` is the icon, `screen` what of its display is free of the menu bar and the Dock.
 /// `gap` is kept between icon and panel and `margin` between the panel and the screen's edges.
 pub fn under(anchor: Rect, size: (f64, f64), screen: Rect, gap: f64, margin: f64) -> Rect {
@@ -19,6 +25,17 @@ mod tests {
     use super::*;
 
     const SCREEN: Rect = Rect::new(0.0, 0.0, 1440.0, 876.0);
+
+    #[test]
+    fn ignores_unplaced_items_but_accepts_displays_with_negative_origins() {
+        let screen = Rect::new(0.0, 0.0, 1440.0, 900.0);
+        assert!(!on_display(Rect::new(8.0, -26.0, 28.0, 22.0), screen));
+        assert!(!on_display(Rect::default(), screen));
+        assert!(!on_display(Rect::new(f64::NAN, 876.0, 28.0, 24.0), screen));
+        assert!(on_display(Rect::new(8.0, 876.0, 28.0, 24.0), screen));
+        let left = Rect::new(-1440.0, -100.0, 1440.0, 900.0);
+        assert!(on_display(Rect::new(-80.0, 776.0, 28.0, 24.0), left));
+    }
 
     #[test]
     fn it_hangs_centred_under_the_icon() {

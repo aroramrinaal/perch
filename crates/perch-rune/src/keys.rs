@@ -36,3 +36,34 @@ pub(crate) fn event(code: u16, text: &str, held: Modifiers) -> Option<KeyEvent> 
     };
     Some(KeyEvent { key, mods })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forwards_navigation_and_modifiers() {
+        let held = Modifiers {
+            shift: true,
+            ..Default::default()
+        };
+        let event = event(123, "", held).unwrap();
+        assert!(matches!(event.key, Key::Left));
+        assert!(event.mods.shift);
+    }
+
+    #[test]
+    fn preserves_text_and_normalizes_commands() {
+        let plain = Modifiers::default();
+        assert!(matches!(event(0, "é", plain).unwrap().key, Key::Text(ref s) if s == "é"));
+        assert!(event(0, "", plain).is_none());
+        let command = Modifiers {
+            command: true,
+            ..plain
+        };
+        assert!(matches!(
+            event(0, "K", command).unwrap().key,
+            Key::Command('k')
+        ));
+    }
+}

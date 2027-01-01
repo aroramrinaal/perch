@@ -213,8 +213,17 @@ impl FloatingPanel {
     }
 
     /// Opens the panel under `anchor`, a place on the screen such as the menu bar item's.
+    /// Leaves the panel alone if no display contains the anchor’s center.
     pub fn show_under(&self, anchor: Rect) {
-        Inner::show(&self.inner, anchor);
+        self.try_show_under(anchor);
+    }
+
+    pub(super) fn try_show_under(&self, anchor: Rect) -> bool {
+        let Some(screen) = screen_at(self.inner.mtm, anchor) else {
+            return false;
+        };
+        Inner::show(&self.inner, anchor, screen);
+        true
     }
 
     pub fn hide(&self) {
@@ -279,9 +288,8 @@ impl Drop for FloatingPanel {
 }
 
 impl Inner {
-    fn show(this: &Rc<Self>, anchor: Rect) {
+    fn show(this: &Rc<Self>, anchor: Rect, screen: Rect) {
         let style = this.style.get();
-        let screen = screen_at(this.mtm, anchor);
         let at = place::under(anchor, style.size, screen, style.gap, style.margin);
         let frame = NSRect::new(NSPoint::new(at.x, at.y), NSSize::new(at.w, at.h));
         this.turn.set(this.turn.get() + 1);
@@ -397,26 +405,27 @@ fn fade(window: &Window, alpha: f64, seconds: f64, done: Option<&block2::DynBloc
 }
 
 /// What of the display under `anchor` is free of the menu bar and the Dock.
-fn screen_at(mtm: MainThreadMarker, anchor: Rect) -> Rect {
+fn screen_at(mtm: MainThreadMarker, anchor: Rect) -> Option<Rect> {
     let screens = NSScreen::screens(mtm);
-    let on = screens.iter().find(|screen| {
+    let screen = screens.iter().find(|screen| {
         let frame = screen.frame();
-        let (x, y) = (anchor.mid_x(), anchor.y + anchor.h / 2.0);
-        x >= frame.origin.x
-            && x < frame.origin.x + frame.size.width
-            && y >= frame.origin.y
-            && y <= frame.origin.y + frame.size.height
-    });
-    let Some(screen) = on.or_else(|| NSScreen::mainScreen(mtm)) else {
-        return Rect::new(0.0, 0.0, 1440.0, 900.0);
-    };
+        place::on_display(
+            anchor,
+            Rect::new(
+                frame.origin.x,
+                frame.origin.y,
+                frame.size.width,
+                frame.size.height,
+            ),
+        )
+    })?;
     let free = screen.visibleFrame();
-    Rect::new(
+    Some(Rect::new(
         free.origin.x,
         free.origin.y,
         free.size.width,
         free.size.height,
-    )
+    ))
 }
 
 /// The view behind the surface: the material, cut to the panel's corners.

@@ -27,6 +27,7 @@ struct Shared<S: 'static> {
     surface: Surface,
     /// Rune asked to be woken at a time of its own, for a timer or a delayed reveal.
     alarm: RefCell<Option<Timer>>,
+    visible: Cell<bool>,
     drawn: Cell<u64>,
     /// Frames in a row that were wanted and did not come.
     misses: Cell<u32>,
@@ -60,6 +61,7 @@ impl<S: 'static> RunePanel<S> {
             host: RefCell::new(host),
             surface: surface.clone(),
             alarm: RefCell::new(None),
+            visible: Cell::new(true),
             drawn: Cell::new(0),
             misses: Cell::new(0),
         });
@@ -90,6 +92,10 @@ impl<S: 'static> RunePanel<S> {
 
 impl<S: 'static> Shared<S> {
     fn take(&self, input: Input, weak: &Weak<Self>) {
+        // A queued wake may arrive after the panel stopped its display link.
+        if matches!(input, Input::Frame) && !self.visible.get() {
+            return;
+        }
         let mut host = self.host.borrow_mut();
         let mut draws = true;
         match input {
@@ -165,15 +171,20 @@ impl<S: 'static> Shared<S> {
                 None => draws = false,
             },
             Input::Key { .. } => draws = false,
-            Input::Shown => host.runtime_mut().window_focus(true),
+            Input::Shown => {
+                self.visible.set(true);
+                host.runtime_mut().window_focus(true);
+            }
             Input::Hidden => {
+                self.visible.set(false);
+                self.surface.set_animating(false);
                 host.runtime_mut().pointer_leave();
                 host.runtime_mut().window_focus(false);
                 self.alarm.borrow_mut().take();
             }
         }
         drop(host);
-        if draws {
+        if draws && self.visible.get() {
             (self.surface.waker())();
         }
     }
