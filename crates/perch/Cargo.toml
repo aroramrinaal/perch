@@ -25,9 +25,9 @@ objc2-quartz-core = { version = "0.3", default-features = false, features = [
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std", "block2", "objc2-core-foundation", "objc2-quartz-core",
     "NSAccessibility", "NSAccessibilityProtocols", "NSAnimation", "NSAnimationContext",
-    "NSAppearance", "NSApplication", "NSAttributedString", "NSButton", "NSCell", "NSColor",
+    "NSAppearance", "NSApplication", "NSAttributedString", "NSButton", "NSButtonCell", "NSImage", "NSCell", "NSColor",
     "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGlassEffectView", "NSGraphics",
-    "NSPanel", "NSResponder", "NSRunningApplication", "NSScreen", "NSStatusBar",
+    "NSFontDescriptor", "NSPanel", "NSResponder", "NSRunningApplication", "NSScreen", "NSStatusBar",
     "NSStatusBarButton", "NSStatusItem", "NSTrackingArea", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace",
 ] }

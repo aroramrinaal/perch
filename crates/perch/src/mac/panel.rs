@@ -20,6 +20,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::surface::Surface;
+use super::target::Target;
 use crate::geometry::Rect;
 use crate::input::Input;
 use crate::sink::Sink;
@@ -129,6 +130,7 @@ struct Inner {
     closes: Sink<Closed>,
     /// A window whose clicks are not clicks outside: the menu bar item's own.
     spared: Cell<Option<isize>>,
+    dismiss: RefCell<Option<Retained<Target>>>,
 }
 
 /// Lives on the main thread. Dropping it closes it.
@@ -197,6 +199,7 @@ impl FloatingPanel {
             monitors: RefCell::new(Vec::new()),
             closes: Sink::default(),
             spared: Cell::new(None),
+            dismiss: RefCell::default(),
         });
         let weak = Rc::downgrade(&inner);
         *inner.window.ivars().lost_keys.borrow_mut() = Some(Box::new(move || {
@@ -205,6 +208,73 @@ impl FloatingPanel {
             }
         }));
         Ok(Self { inner })
+    }
+
+    /// Add a native close control over the top-left of a clear panel. Reserve
+    /// 24 points in that corner. The callback decides what to dismiss.
+    /// Returns false if already installed or unavailable.
+    pub fn add_dismiss_button(&self, label: &str, pressed: impl Fn() + 'static) -> bool {
+        use objc2_app_kit::{
+            NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSButton, NSImage,
+        };
+        use objc2_foundation::NSString;
+        let inner = &self.inner;
+        if inner.dismiss.borrow().is_some() || inner.style.get().material != Material::Clear {
+            return false;
+        }
+        let Some(root) = inner.window.contentView() else {
+            return false;
+        };
+        let Some(image) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &NSString::from_str("xmark"),
+            Some(&NSString::from_str(label)),
+        ) else {
+            return false;
+        };
+        let target = Target::new(inner.mtm, pressed);
+        // SAFETY: Target implements pressed: and is retained until the panel is dropped.
+        let button = unsafe {
+            NSButton::buttonWithImage_target_action(
+                &image,
+                Some(&target),
+                Some(Target::action()),
+                inner.mtm,
+            )
+        };
+        button.setBordered(false);
+        let symbol =
+            objc2_app_kit::NSImageSymbolConfiguration::configurationWithPointSize_weight(9., 0.);
+        button.setSymbolConfiguration(Some(&symbol));
+        button.setContentTintColor(Some(&NSColor::colorWithWhite_alpha(1., 0.78)));
+        let side = 20.;
+        let frame = NSRect::new(
+            NSPoint::new(2., root.bounds().size.height - side - 2.),
+            NSSize::new(side, side),
+        );
+        button.setFrame(NSRect::new(NSPoint::new(0., 0.), frame.size));
+        let view: Retained<NSView> = if AnyClass::get(c"NSGlassEffectView").is_some() {
+            let glass =
+                NSGlassEffectView::initWithFrame(NSGlassEffectView::alloc(inner.mtm), frame);
+            glass.setCornerRadius(side / 2.);
+            glass.setContentView(Some(&button));
+            Retained::into_super(glass)
+        } else {
+            let blur =
+                NSVisualEffectView::initWithFrame(NSVisualEffectView::alloc(inner.mtm), frame);
+            blur.setMaterial(NSVisualEffectMaterial::HUDWindow);
+            blur.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+            blur.setState(NSVisualEffectState::Active);
+            round(&blur, side / 2.);
+            blur.addSubview(&button);
+            Retained::into_super(blur)
+        };
+        // SAFETY: AppKit's constant is valid for the lifetime of the process.
+        let dark = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua });
+        view.setAppearance(dark.as_deref());
+        view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinYMargin);
+        root.addSubview(&view);
+        *inner.dismiss.borrow_mut() = Some(target);
+        true
     }
 
     /// What draws in the panel draws into this.

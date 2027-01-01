@@ -10,8 +10,33 @@ fn main() {
     use perch_rune::RunePanel;
     use rune::{App, AppSpec, Color, el};
 
-    let _app = NSApplication::sharedApplication(MainThreadMarker::new().unwrap());
-    let panel = FloatingPanel::new(PanelStyle::default()).unwrap();
+    let app = NSApplication::sharedApplication(MainThreadMarker::new().unwrap());
+    let panel = FloatingPanel::new(PanelStyle {
+        material: perch::Material::Clear,
+        corner_radius: 0.,
+        ..PanelStyle::default()
+    })
+    .unwrap();
+    let presses = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counter = presses.clone();
+    assert!(panel.add_dismiss_button("Dismiss", move || counter.set(counter.get() + 1)));
+    assert!(!panel.add_dismiss_button("Duplicate", || {}));
+    let window = app.windowWithWindowNumber(panel.window_number()).unwrap();
+    let root = window.contentView().unwrap();
+    for height in [140., 76., 420.] {
+        panel.set_size(340., height);
+        root.layoutSubtreeIfNeeded();
+        let mut point = root.frame().origin;
+        point.x += 12.;
+        point.y += height - 12.;
+        let hit = root.hitTest(point).expect("dismiss hit target");
+        let button = hit
+            .downcast_ref::<objc2_app_kit::NSButton>()
+            .expect("native close button");
+        // SAFETY: the panel still owns the button's action target.
+        unsafe { button.performClick(None) };
+    }
+    assert_eq!(presses.get(), 3);
     panel.show_under(Rect::new(-1e9, -1e9, 28.0, 22.0));
     assert!(!panel.is_shown());
     let surface = panel.surface();

@@ -192,6 +192,10 @@ impl StatusItem {
 
     /// Holds the pressed look, for as long as something is open under the item.
     pub fn set_highlighted(&self, on: bool) {
+        // The black capsule already supplies its own background.
+        if self.inner.layers.borrow().black {
+            return;
+        }
         self.inner.highlighted.set(on);
         self.inner.button.highlight(on);
     }

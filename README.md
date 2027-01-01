@@ -99,3 +99,11 @@ item. In both, a right click on the item quits.
 Everything here is for the main thread, and says so with an error instead of a crash.
 `perch::on_main` brings work there from any other, and a surface's `waker` may be called from
 anywhere.
+
+### Native dismissal
+
+For a panel using `Material::Clear`, `panel.add_dismiss_button("Dismiss", callback)` places
+a native × over the upper-left corner of the renderer. Leave the first 24 points of that
+corner clear for the hit target. The control uses a round `NSGlassEffectView` on macOS 26+
+and a visual effect view on older systems. The callback decides whether to hide the panel
+or clear its contents. If installation returns false, the renderer can draw its own control.
