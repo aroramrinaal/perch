@@ -86,11 +86,20 @@ impl StatusItem {
     /// Puts an item in the menu bar that shows `look`. Main thread only, and only once the app
     /// has an `NSApplication`.
     pub fn new(style: Style, look: Look) -> Result<Self, Error> {
+        Self::make(style, look, false)
+    }
+
+    /// A solid black capsule with light text on any wallpaper.
+    pub fn black_pill(style: Style, look: Look) -> Result<Self, Error> {
+        Self::make(style, look, true)
+    }
+
+    fn make(style: Style, look: Look, black: bool) -> Result<Self, Error> {
         let mtm = MainThreadMarker::new().ok_or(Error::NotMainThread)?;
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(28.0);
         let button = item.button(mtm).ok_or(Error::NoButton)?;
         let font = words::font(style.font_size);
-        let layers = Layers::new(&style, &font);
+        let layers = Layers::new(&style, &font, black);
 
         let view = IconView::new(mtm, button.bounds());
         view.setLayer(Some(&layers.root));
@@ -216,6 +225,11 @@ impl Drop for StatusItem {
 
 impl Inner {
     fn show(this: &Rc<Self>, asked: Look) {
+        let asked = if this.layers.borrow().black {
+            asked.pill()
+        } else {
+            asked
+        };
         if !asked.pill {
             this.tight.set(false);
         }
@@ -294,7 +308,9 @@ impl Inner {
         );
         if was.is_none_or(|was| was.look.words != look.words) {
             let words = (!look.words.is_empty()).then(|| NSString::from_str(&look.words));
-            self.button.setToolTip(words.as_deref());
+            if !self.layers.borrow().black {
+                self.button.setToolTip(words.as_deref());
+            }
             self.button.setAccessibilityLabel(words.as_deref());
         }
         if self.highlighted.get() {

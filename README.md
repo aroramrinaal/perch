@@ -45,6 +45,11 @@ The item draws the difference between one look and the next and is as wide as th
   words for a sign until it rests again.
 - **It tells clicks apart:** on the square or elsewhere, left or right.
 
+For a second item that signals unread work, create a separate `StatusItem::black_pill(style, look)`.
+It keeps a black background with light foreground ink even on a light menu bar. Its label is
+available to VoiceOver without a hover tooltip. Keep it alive while there is work to review
+and drop it when the last notification goes away.
+
 ## The panel
 
 ```rust

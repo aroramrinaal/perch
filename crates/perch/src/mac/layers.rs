@@ -24,6 +24,7 @@ pub(crate) struct Layers {
     pub root: Retained<CALayer>,
     /// As high as the style says, and in the middle of whatever height the bar has.
     content: Retained<CALayer>,
+    pub(super) black: bool,
     pill: Retained<CALayer>,
     mark: Retained<CALayer>,
     parts: Vec<Retained<CAShapeLayer>>,
@@ -57,7 +58,7 @@ fn sign_path(sign: Sign) -> Path {
 }
 
 impl Layers {
-    pub fn new(style: &Style, font: &NSFont) -> Self {
+    pub fn new(style: &Style, font: &NSFont, black: bool) -> Self {
         let root = CALayer::new();
         let content = CALayer::new();
         let pill = CALayer::new();
@@ -98,6 +99,7 @@ impl Layers {
         Self {
             root,
             content,
+            black,
             pill,
             mark,
             parts: Vec::new(),
@@ -148,7 +150,13 @@ impl Layers {
                     .addAnimation_forKey(&crossfade(ease), Some(ns_string!("change")));
             }
             still(true, || {
-                self.draw_mark(&look.mark, frames.mark, dark, scale, ease > 0.0)
+                self.draw_mark(
+                    &look.mark,
+                    frames.mark,
+                    dark || self.black,
+                    scale,
+                    ease > 0.0,
+                )
             });
         }
         still(true, || self.mark.setFrame(cg(frames.mark)));
@@ -198,9 +206,14 @@ impl Layers {
 
     /// The colours, again: for when the bar has turned light or dark.
     pub fn tint(&self, look: &Look, pill_fill: f32, dark: bool) {
+        let dark = dark || self.black;
         let bar = color::bar(dark, 1.0);
-        self.pill
-            .setBackgroundColor(Some(&color::bar(dark, pill_fill)));
+        let background = if self.black {
+            color::bar(false, 1.0)
+        } else {
+            color::bar(dark, pill_fill)
+        };
+        self.pill.setBackgroundColor(Some(&background));
         self.stop.setBackgroundColor(Some(&bar));
         self.words.setForegroundColor(Some(&bar));
         self.sign.setStrokeColor(Some(&bar));
