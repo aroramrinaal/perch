@@ -22,12 +22,17 @@ pub fn quit() {
     }
 }
 
-/// Brings the app and its windows in front of the others: for when something in a panel asks for
-/// the app itself.
+/// Brings the app and its windows in front of the others, and back up from the Dock if they were
+/// put away there: for when something in a panel asks for the app itself.
 pub fn come_forward() {
     if let Some(mtm) = MainThreadMarker::new() {
         let app = NSApplication::sharedApplication(mtm);
         app.unhide(None);
+        for window in app.windows().iter() {
+            if window.isMiniaturized() {
+                window.deminiaturize(None);
+            }
+        }
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
     }
