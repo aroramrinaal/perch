@@ -95,7 +95,10 @@ For a custom panel, set `PanelStyle.material` to `Material::Clear` and call
 for the native × button. It uses Liquid Glass on macOS 26 and later and a visual effect
 view on earlier versions. Your callback decides whether to hide the panel or clear the results.
 
-The method returns `true` when it installs the button. It returns `false` if the button
+Use `panel.add_hover_dismiss_button("Dismiss", callback)` instead to reveal the × only
+while the pointer is over the panel. Closing the panel hides the button again.
+
+Either method returns `true` when it installs the button. It returns `false` if the button
 is unavailable or already installed.
 
 ## Rune in the panel

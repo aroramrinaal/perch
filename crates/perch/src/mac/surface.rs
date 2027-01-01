@@ -34,6 +34,7 @@ pub(crate) struct Ivars {
     id: u64,
     metal: Retained<CALayer>,
     inputs: Sink<Input>,
+    hover_view: RefCell<Option<Retained<NSView>>>,
     link: RefCell<Option<Retained<AnyObject>>>,
     animating: Cell<bool>,
     /// A frame was asked for and has not been drawn yet.
@@ -117,7 +118,7 @@ define_class!(
 
         #[unsafe(method(mouseExited:))]
         fn mouse_exited(&self, _event: &NSEvent) {
-            self.ivars().inputs.emit(Input::PointerLeft);
+            self.dispatch_input(Input::PointerLeft);
         }
 
         #[unsafe(method(mouseDown:))]
@@ -186,6 +187,7 @@ impl SurfaceView {
             id,
             metal,
             inputs: Sink::default(),
+            hover_view: RefCell::default(),
             link: RefCell::new(None),
             animating: Cell::new(false),
             woken: Arc::new(AtomicBool::new(false)),
@@ -252,9 +254,28 @@ impl SurfaceView {
         (at.x, at.y)
     }
 
+    fn dispatch_input(&self, input: Input) {
+        let hidden = match input {
+            Input::PointerMoved { x, y } => {
+                // Drag events can continue beyond the tracking area.
+                let size = self.bounds().size;
+                Some(x < 0. || y < 0. || x >= size.width || y >= size.height)
+            }
+            Input::PointerLeft | Input::Hidden => Some(true),
+            _ => None,
+        };
+        if let Some(hidden) = hidden
+            && let Some(view) = self.ivars().hover_view.borrow().as_ref()
+            && view.isHidden() != hidden
+        {
+            view.setHidden(hidden);
+        }
+        self.ivars().inputs.emit(input);
+    }
+
     fn moved(&self, event: &NSEvent) {
         let (x, y) = self.place(event);
-        self.ivars().inputs.emit(Input::PointerMoved { x, y });
+        self.dispatch_input(Input::PointerMoved { x, y });
     }
 
     fn pressed(&self, event: &NSEvent, button: PointerButton, down: bool) {
@@ -339,7 +360,12 @@ impl Surface {
 
     /// Hands `input` on as if it had happened: for tests, and for driving a panel from a script.
     pub fn send(&self, input: Input) {
-        self.view.ivars().inputs.emit(input);
+        self.view.dispatch_input(input);
+    }
+
+    pub(super) fn reveal_on_hover(&self, view: Retained<NSView>) {
+        view.setHidden(true);
+        *self.view.ivars().hover_view.borrow_mut() = Some(view);
     }
 
     pub(crate) fn close(&self) {

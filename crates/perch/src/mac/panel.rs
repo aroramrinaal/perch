@@ -214,6 +214,20 @@ impl FloatingPanel {
     /// 24 points in that corner. The callback decides what to dismiss.
     /// Returns false if already installed or unavailable.
     pub fn add_dismiss_button(&self, label: &str, pressed: impl Fn() + 'static) -> bool {
+        self.install_dismiss_button(label, pressed, false)
+    }
+
+    /// Like `add_dismiss_button`, but show the control only while the pointer is over the panel.
+    pub fn add_hover_dismiss_button(&self, label: &str, pressed: impl Fn() + 'static) -> bool {
+        self.install_dismiss_button(label, pressed, true)
+    }
+
+    fn install_dismiss_button(
+        &self,
+        label: &str,
+        pressed: impl Fn() + 'static,
+        hover: bool,
+    ) -> bool {
         use objc2_app_kit::{
             NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSButton, NSImage,
         };
@@ -273,6 +287,9 @@ impl FloatingPanel {
         view.setAppearance(dark.as_deref());
         view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinYMargin);
         root.addSubview(&view);
+        if hover {
+            inner.surface.reveal_on_hover(view);
+        }
         *inner.dismiss.borrow_mut() = Some(target);
         true
     }

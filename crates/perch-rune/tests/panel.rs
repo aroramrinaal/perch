@@ -19,7 +19,7 @@ fn main() {
     .unwrap();
     let presses = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = presses.clone();
-    assert!(panel.add_dismiss_button("Dismiss", move || counter.set(counter.get() + 1)));
+    assert!(panel.add_hover_dismiss_button("Dismiss", move || counter.set(counter.get() + 1)));
     assert!(!panel.add_dismiss_button("Duplicate", || {}));
     let window = app.windowWithWindowNumber(panel.window_number()).unwrap();
     let root = window.contentView().unwrap();
@@ -29,12 +29,28 @@ fn main() {
         let mut point = root.frame().origin;
         point.x += 12.;
         point.y += height - 12.;
+        let hits_button = || {
+            root.hitTest(point)
+                .unwrap()
+                .downcast_ref::<objc2_app_kit::NSButton>()
+                .is_some()
+        };
+        assert!(!hits_button());
+        panel
+            .surface()
+            .send(Input::PointerMoved { x: 100., y: 40. });
         let hit = root.hitTest(point).expect("dismiss hit target");
         let button = hit
             .downcast_ref::<objc2_app_kit::NSButton>()
             .expect("native close button");
         // SAFETY: the panel still owns the button's action target.
         unsafe { button.performClick(None) };
+        panel.surface().send(Input::PointerLeft);
+        assert!(!hits_button());
+        panel.surface().send(Input::PointerMoved { x: 12., y: 12. });
+        assert!(hits_button());
+        panel.surface().send(Input::Hidden);
+        assert!(!hits_button());
     }
     assert_eq!(presses.get(), 3);
     panel.show_under(Rect::new(-1e9, -1e9, 28.0, 22.0));
