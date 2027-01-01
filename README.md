@@ -45,10 +45,29 @@ The item draws the difference between one look and the next and is as wide as th
   words for a sign until it rests again.
 - **It tells clicks apart:** on the square or elsewhere, left or right.
 
-For a second item that signals unread work, create a separate `StatusItem::black_pill(style, look)`.
-It keeps a black background with light foreground ink even on a light menu bar. Its label is
-available to VoiceOver without a hover tooltip. Keep it alive while there is work to review
-and drop it when the last notification goes away.
+### A notification pill
+
+Keep the regular item in place and create a second item when work finishes. This example
+uses a checkmark for the first result and switches to a count when a second result arrives.
+
+```rust
+use perch::{Look, Mark, Sign, StatusItem, Style};
+
+fn notification(mark: Mark, count: usize) -> Look {
+    let look = Look::new(mark);
+    match count {
+        1 => look.sign(Sign::Check).says("One result ready"),
+        n => look.words(n.to_string()).says(format!("{n} results ready")),
+    }
+}
+
+let pill = StatusItem::black_pill(Style::default(), notification(bell.clone(), 1))?;
+pill.show(notification(bell, 2));
+```
+
+Here `bell` is your app's `Mark`. The pill stays black with light text on either menu bar
+appearance. `says` supplies a VoiceOver label without a hover tooltip. Your app tracks
+unread results and drops the item when the count reaches zero.
 
 ## The panel
 
@@ -68,6 +87,16 @@ What is in the panel is not this crate's business. A [`Surface`](crates/perch/sr
 hands out a `CAMetalLayer` to draw into, every pointer and key event as an
 [`Input`](crates/perch/src/input.rs), and a frame when one is due: with the display while
 something moves, and never otherwise.
+
+### Native dismiss button
+
+For a custom panel, set `PanelStyle.material` to `Material::Clear` and call
+`panel.add_dismiss_button("Dismiss", callback)` once. Reserve the top-left 24 × 24 points
+for the native × button. It uses Liquid Glass on macOS 26 and later and a visual effect
+view on earlier versions. Your callback decides whether to hide the panel or clear the results.
+
+The method returns `true` when it installs the button. It returns `false` if the button
+is unavailable or already installed.
 
 ## Rune in the panel
 
@@ -99,11 +128,3 @@ item. In both, a right click on the item quits.
 Everything here is for the main thread, and says so with an error instead of a crash.
 `perch::on_main` brings work there from any other, and a surface's `waker` may be called from
 anywhere.
-
-### Native dismissal
-
-For a panel using `Material::Clear`, `panel.add_dismiss_button("Dismiss", callback)` places
-a native × over the upper-left corner of the renderer. Leave the first 24 points of that
-corner clear for the hit target. The control uses a round `NSGlassEffectView` on macOS 26+
-and a visual effect view on older systems. The callback decides whether to hide the panel
-or clear its contents. If installation returns false, the renderer can draw its own control.
