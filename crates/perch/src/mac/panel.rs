@@ -168,7 +168,10 @@ impl FloatingPanel {
         );
         window.setOpaque(false);
         window.setBackgroundColor(Some(&NSColor::clearColor()));
-        window.setHasShadow(true);
+        // Glass casts a shadow of its own, and the window's would be a square round it.
+        let glass =
+            style.material == Material::Glass && AnyClass::get(c"NSGlassEffectView").is_some();
+        window.setHasShadow(!glass);
         window.setHidesOnDeactivate(false);
         window.setMovable(false);
         window.setFloatingPanel(true);

@@ -13,6 +13,7 @@ struct Inner {
     stops: Sink<()>,
     seconds: Sink<Click>,
     toggles: Sink<bool>,
+    closes: Sink<Closed>,
 }
 
 pub struct MenuBarApp {
@@ -27,6 +28,7 @@ impl MenuBarApp {
             stops: Sink::default(),
             seconds: Sink::default(),
             toggles: Sink::default(),
+            closes: Sink::default(),
         });
         let weak = Rc::downgrade(&inner);
         inner.item.on_click(move |click| {
@@ -39,9 +41,10 @@ impl MenuBarApp {
             }
         });
         let weak = Rc::downgrade(&inner);
-        inner.panel.on_close(move |_: Closed| {
+        inner.panel.on_close(move |why: Closed| {
             if let Some(inner) = weak.upgrade() {
                 inner.item.set_highlighted(false);
+                inner.closes.emit(why);
                 inner.toggles.emit(false);
             }
         });
@@ -76,6 +79,11 @@ impl MenuBarApp {
     /// A right click, or a click with Control held.
     pub fn on_secondary(&self, clicked: impl FnMut(Click) + 'static) {
         self.inner.seconds.set(clicked);
+    }
+
+    /// The panel went away, and why.
+    pub fn on_close(&self, closed: impl FnMut(Closed) + 'static) {
+        self.inner.closes.set(closed);
     }
 
     /// The panel opened (`true`) or went away.

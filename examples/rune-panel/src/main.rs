@@ -101,6 +101,11 @@ fn main() {
                 Ok("hud") => perch::Material::Hud,
                 _ => perch::Material::Glass,
             },
+            fade: if std::env::var_os("PERCH_NO_FADE").is_some() {
+                0.0
+            } else {
+                0.12
+            },
             ..PanelStyle::default()
         };
         let panel = FloatingPanel::new(style).expect("a panel");
@@ -117,16 +122,31 @@ fn main() {
         let app = MenuBarApp::new(item, panel);
         app.on_secondary(|_| perch::quit());
         app.on_toggle(|open| println!("panel open: {open}"));
-        println!("panel window: {}", app.panel().window_number());
-        if std::env::args().any(|arg| arg == "--open") {
-            app.open();
-        }
+        app.on_close(|why| println!("panel closed: {why:?}"));
+        println!(
+            "panel window: {} at {:?}",
+            app.panel().window_number(),
+            app.panel().rect()
+        );
+        let app = std::rc::Rc::new(app);
+        // `--open` opens the panel by itself, once the item has its place in the menu bar.
+        let opener = std::rc::Rc::clone(&app);
+        let open = std::env::args().any(|arg| arg == "--open").then(|| {
+            perch::after(0.5, move || {
+                opener.open();
+                println!(
+                    "item at {:?}, panel at {:?}",
+                    opener.item().rect(),
+                    opener.panel().rect()
+                );
+            })
+        });
         let rune = std::rc::Rc::new(rune);
         let counted = std::rc::Rc::clone(&rune);
         // `--poke` presses the second row as a pointer would, and says what came of it.
         let surface = app.panel().surface().clone();
         let poke = std::env::args().any(|arg| arg == "--poke").then(|| {
-            let press = perch::after(1.0, move || {
+            let press = perch::after(1.5, move || {
                 let (x, y) = (60.0, 118.0);
                 let button = perch::PointerButton::Primary;
                 surface.send(perch::Input::PointerMoved { x, y });
@@ -138,7 +158,7 @@ fn main() {
                 });
                 surface.send(perch::Input::PointerUp { x, y, button });
             });
-            let say = perch::after(2.0, move || {
+            let say = perch::after(2.5, move || {
                 let (picked, presses) = counted.read(|s| (s.picked, s.presses));
                 println!(
                     "picked row {picked} after {presses} press, {} frames",
@@ -147,7 +167,7 @@ fn main() {
             });
             (press, say)
         });
-        kept = Some((app, rune, poke));
+        kept = Some((app, rune, poke, open));
     });
     if let Err(error) = ran {
         eprintln!("rune-panel: {error}");
