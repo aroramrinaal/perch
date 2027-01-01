@@ -1,0 +1,16 @@
+[package]
+name = "perch-rune"
+description = "Rune drawing inside a perch panel."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Rune has no releases. An app that uses Rune itself must pin the same commit, so that both are
+# one and the same Rune.
+[target.'cfg(target_os = "macos")'.dependencies]
+perch = { path = "../perch" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "ec7aade8c856af229a291162ddd38b85c564b8e7" }
+
+[lints]
+workspace = true

@@ -1,0 +1,36 @@
+[package]
+name = "perch"
+description = "A living menu bar item and a floating panel for macOS apps written in Rust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Only the classes that are used: the bindings are large, and all of them would be built.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColor", "CGPath"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation",
+    "NSArray", "NSDate", "NSEnumerator", "NSDictionary", "NSGeometry", "NSObjCRuntime", "NSRunLoop", "NSString",
+    "NSTimer", "NSValue",
+] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "objc2-core-graphics",
+    "CAAnimation", "CALayer", "CAMediaTiming", "CAMediaTimingFunction", "CAShapeLayer",
+    "CATextLayer", "CATransaction",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "objc2-quartz-core",
+    "NSAccessibility", "NSAccessibilityProtocols", "NSAnimation", "NSAnimationContext",
+    "NSAppearance", "NSApplication", "NSAttributedString", "NSButton", "NSCell", "NSColor",
+    "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGlassEffectView", "NSGraphics",
+    "NSPanel", "NSResponder", "NSRunningApplication", "NSScreen", "NSStatusBar",
+    "NSStatusBarButton", "NSStatusItem", "NSTrackingArea", "NSView", "NSVisualEffectView",
+    "NSWindow", "NSWorkspace",
+] }
+
+[lints]
+workspace = true

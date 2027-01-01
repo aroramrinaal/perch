@@ -1,0 +1,14 @@
+[package]
+name = "rune-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+perch = { path = "../../crates/perch" }
+perch-rune = { path = "../../crates/perch-rune" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "ec7aade8c856af229a291162ddd38b85c564b8e7" }
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "living-icon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+perch = { path = "../../crates/perch" }
+
+[lints]
+workspace = true
